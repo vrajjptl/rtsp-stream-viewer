@@ -1,6 +1,7 @@
 # Dependencies & build artifacts
 node_modules/
 frontend/dist/
+*.tsbuildinfo
 backend/bin/
 backend/rtsp-server
 backend/rtsp-server.exe

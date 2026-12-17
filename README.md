@@ -155,7 +155,8 @@ npm run build
 
 ### Backend (Render or Railway)
 Because the backend spawns FFmpeg, deploy `backend/` using the included `backend/Dockerfile` (which bundles Go binary + Alpine `ffmpeg`):
-- **Render:** Connect the repo and deploy using `render.yaml` (`runtime: docker`, `rootDir: backend`).
+- **Render (1-click Blueprint):** Deploy directly from GitHub using [render.yaml](render.yaml):  
+  `https://render.com/deploy?repo=https://github.com/vrajjptl/rtsp-stream-viewer`
 - **Railway:** Create a service pointing to `backend/` (uses `backend/railway.toml` + `backend/Dockerfile`).
 - Set `CORS_ORIGINS` to your deployed frontend URL (e.g. `https://your-app.vercel.app`).
 
