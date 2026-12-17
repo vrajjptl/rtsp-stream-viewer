@@ -1,0 +1,108 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1.11.3
+    ports:
+      - "8554:8554"
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    restart: unless-stopped
+
+  publisher-cam1:
+    image: jrottenberg/ffmpeg:6.1-alpine
+    depends_on:
+      - mediamtx
+    entrypoint: ["ffmpeg"]
+    command:
+      - -re
+      - -f
+      - lavfi
+      - -i
+      - testsrc2=size=1280x720:rate=24
+      - -c:v
+      - libx264
+      - -preset
+      - ultrafast
+      - -tune
+      - zerolatency
+      - -g
+      - "30"
+      - -pix_fmt
+      - yuv420p
+      - -rtsp_transport
+      - tcp
+      - -f
+      - rtsp
+      - rtsp://mediamtx:8554/cam1
+    restart: unless-stopped
+
+  publisher-cam2:
+    image: jrottenberg/ffmpeg:6.1-alpine
+    depends_on:
+      - mediamtx
+    entrypoint: ["ffmpeg"]
+    command:
+      - -re
+      - -f
+      - lavfi
+      - -i
+      - smptehdbars=size=1280x720:rate=24
+      - -c:v
+      - libx264
+      - -preset
+      - ultrafast
+      - -tune
+      - zerolatency
+      - -g
+      - "30"
+      - -pix_fmt
+      - yuv420p
+      - -rtsp_transport
+      - tcp
+      - -f
+      - rtsp
+      - rtsp://mediamtx:8554/cam2
+    restart: unless-stopped
+
+  publisher-cam3:
+    image: jrottenberg/ffmpeg:6.1-alpine
+    depends_on:
+      - mediamtx
+    entrypoint: ["ffmpeg"]
+    command:
+      - -re
+      - -f
+      - lavfi
+      - -i
+      - life=size=640x360:rate=20,scale=1280:720:flags=neighbor
+      - -c:v
+      - libx264
+      - -preset
+      - ultrafast
+      - -tune
+      - zerolatency
+      - -g
+      - "30"
+      - -pix_fmt
+      - yuv420p
+      - -rtsp_transport
+      - tcp
+      - -f
+      - rtsp
+      - rtsp://mediamtx:8554/cam3
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    depends_on:
+      - mediamtx
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      CORS_ORIGINS: "*"
+      STREAM_FPS: "20"
+      STREAM_MAX_WIDTH: "1280"
+      JPEG_QUALITY: "5"
+    restart: unless-stopped

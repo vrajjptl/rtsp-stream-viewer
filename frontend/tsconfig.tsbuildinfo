@@ -1,0 +1,1 @@
+{"root":["./src/app.test.tsx","./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/addstreambar.tsx","./src/components/setupguidemodal.tsx","./src/components/streamtile.tsx","./src/hooks/usestreamsocket.ts","./src/lib/api.ts","./src/lib/validation.ts","./src/test/setup.ts","./src/types/stream.ts"],"version":"5.7.3"}
