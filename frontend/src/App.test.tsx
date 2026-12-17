@@ -129,4 +129,20 @@ describe('App stream lifecycle', () => {
       expect(screen.queryByText('Gate Cam')).not.toBeInTheDocument();
     });
   });
+
+  it('shows a clear configuration message when API routes return HTML', async () => {
+    globalThis.fetch = vi.fn(async () => {
+      return new Response('<!doctype html><html><body>SPA</body></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }) as unknown as typeof fetch;
+
+    render(<App />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /received HTML instead of JSON/i
+    );
+    expect(screen.getByText('Backend Offline')).toBeInTheDocument();
+  });
 });

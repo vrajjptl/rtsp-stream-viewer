@@ -1,25 +1,67 @@
 import type { StreamInfo } from '../types/stream';
 
-const rawApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ?? '';
-const API_BASE = rawApiBase.replace(/\/+$/, '');
+const API_OVERRIDE_KEY = 'rtsp_viewer_api_base_url';
+const envApiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ?? '').replace(/\/+$/, '');
 
 export function getApiBaseUrl(): string {
-  return API_BASE;
+  try {
+    const override = localStorage.getItem(API_OVERRIDE_KEY)?.trim() ?? '';
+    if (override) {
+      return override.replace(/\/+$/, '');
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return envApiBase;
+}
+
+export function setApiBaseUrl(url: string): string {
+  const trimmed = url.trim().replace(/\/+$/, '');
+  if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+    throw new Error('Backend URL must start with http:// or https://');
+  }
+  try {
+    if (trimmed) {
+      localStorage.setItem(API_OVERRIDE_KEY, trimmed);
+    } else {
+      localStorage.removeItem(API_OVERRIDE_KEY);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return getApiBaseUrl();
 }
 
 export function buildStreamWsUrl(streamId: string): string {
   const path = `/ws/streams/${encodeURIComponent(streamId)}`;
-  if (API_BASE) {
-    const wsBase = API_BASE.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+  const apiBase = getApiBaseUrl();
+  if (apiBase) {
+    const wsBase = apiBase.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
     return `${wsBase}${path}`;
   }
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}${path}`;
 }
 
+async function parseJson<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get('content-type')?.toLowerCase() ?? '';
+  const text = await res.text();
+  if (contentType.includes('text/html') || /^\s*<!doctype|^\s*<html/i.test(text)) {
+    throw new Error(
+      'No Go backend responded at this origin (received HTML instead of JSON). Configure your Go backend URL via Backend Settings or VITE_API_BASE_URL.'
+    );
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(`Invalid JSON response from backend (${res.status} ${res.statusText})`);
+  }
+}
+
 async function parseError(res: Response): Promise<string> {
   try {
-    const body = (await res.json()) as { error?: string };
+    const text = await res.text();
+    const body = JSON.parse(text) as { error?: string };
     if (body?.error) return body.error;
   } catch {
     // Fall back to HTTP status text
@@ -29,24 +71,26 @@ async function parseError(res: Response): Promise<string> {
 
 export async function checkHealth(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/health`);
-    return res.ok;
+    const res = await fetch(`${getApiBaseUrl()}/health`);
+    if (!res.ok) return false;
+    const data = await parseJson<{ status?: string }>(res);
+    return data?.status === 'ok';
   } catch {
     return false;
   }
 }
 
 export async function fetchStreams(): Promise<StreamInfo[]> {
-  const res = await fetch(`${API_BASE}/api/streams`);
+  const res = await fetch(`${getApiBaseUrl()}/api/streams`);
   if (!res.ok) {
     throw new Error(await parseError(res));
   }
-  const data = (await res.json()) as { streams?: StreamInfo[] };
+  const data = await parseJson<{ streams?: StreamInfo[] }>(res);
   return data.streams ?? [];
 }
 
 export async function createStream(name: string, url: string): Promise<{ stream: StreamInfo; existed: boolean }> {
-  const res = await fetch(`${API_BASE}/api/streams`, {
+  const res = await fetch(`${getApiBaseUrl()}/api/streams`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: name.trim(), url: url.trim() }),
@@ -54,11 +98,11 @@ export async function createStream(name: string, url: string): Promise<{ stream:
   if (!res.ok) {
     throw new Error(await parseError(res));
   }
-  return (await res.json()) as { stream: StreamInfo; existed: boolean };
+  return parseJson<{ stream: StreamInfo; existed: boolean }>(res);
 }
 
 export async function deleteStream(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/streams/${encodeURIComponent(id)}`, {
+  const res = await fetch(`${getApiBaseUrl()}/api/streams/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
   if (!res.ok && res.status !== 404) {
@@ -67,23 +111,23 @@ export async function deleteStream(id: string): Promise<void> {
 }
 
 export async function pauseStream(id: string): Promise<StreamInfo> {
-  const res = await fetch(`${API_BASE}/api/streams/${encodeURIComponent(id)}/pause`, {
+  const res = await fetch(`${getApiBaseUrl()}/api/streams/${encodeURIComponent(id)}/pause`, {
     method: 'POST',
   });
   if (!res.ok) {
     throw new Error(await parseError(res));
   }
-  const data = (await res.json()) as { stream: StreamInfo };
+  const data = await parseJson<{ stream: StreamInfo }>(res);
   return data.stream;
 }
 
 export async function resumeStream(id: string): Promise<StreamInfo> {
-  const res = await fetch(`${API_BASE}/api/streams/${encodeURIComponent(id)}/resume`, {
+  const res = await fetch(`${getApiBaseUrl()}/api/streams/${encodeURIComponent(id)}/resume`, {
     method: 'POST',
   });
   if (!res.ok) {
     throw new Error(await parseError(res));
   }
-  const data = (await res.json()) as { stream: StreamInfo };
+  const data = await parseJson<{ stream: StreamInfo }>(res);
   return data.stream;
 }

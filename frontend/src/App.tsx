@@ -10,10 +10,12 @@ import {
   Activity,
   Video,
   RotateCcw,
+  Server,
 } from 'lucide-react';
 import { AddStreamBar } from './components/AddStreamBar';
 import { StreamTile } from './components/StreamTile';
 import { SetupGuideModal } from './components/SetupGuideModal';
+import { BackendSettingsModal } from './components/BackendSettingsModal';
 import {
   checkHealth,
   createStream,
@@ -59,6 +61,7 @@ export default function App() {
   const [loading, setLoading] = useState<boolean>(true);
   const [bannerError, setBannerError] = useState<string>('');
   const [guideOpen, setGuideOpen] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [restorableStreams, setRestorableStreams] = useState<SavedStreamRef[]>([]);
 
   const loadInitialStreams = useCallback(async () => {
@@ -216,6 +219,15 @@ export default function App() {
           <button
             type="button"
             className="btn btn-sm btn-secondary"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Server size={14} aria-hidden="true" />
+            <span>Backend URL</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
             onClick={() => setGuideOpen(true)}
           >
             <HelpCircle size={14} aria-hidden="true" />
@@ -230,9 +242,15 @@ export default function App() {
         {bannerError && (
           <div className="banner banner-error" role="alert">
             <span>{bannerError}</span>
-            <button type="button" className="btn btn-sm btn-secondary" onClick={() => void loadInitialStreams()}>
-              Retry Connection
-            </button>
+            <div className="banner-actions">
+              <button type="button" className="btn btn-sm btn-secondary" onClick={() => setSettingsOpen(true)}>
+                <Server size={14} aria-hidden="true" />
+                Configure Backend
+              </button>
+              <button type="button" className="btn btn-sm btn-secondary" onClick={() => void loadInitialStreams()}>
+                Retry Connection
+              </button>
+            </div>
           </div>
         )}
 
@@ -291,6 +309,11 @@ export default function App() {
       </main>
 
       <SetupGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <BackendSettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onSaved={() => void loadInitialStreams()}
+      />
     </div>
   );
 }

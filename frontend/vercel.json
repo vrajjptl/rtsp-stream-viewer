@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|health$|ws/).*)",
       "destination": "/index.html"
     }
   ]
